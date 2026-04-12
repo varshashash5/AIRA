@@ -1,4 +1,4 @@
-import serial, threading, time, datetime
+import serial, threading, time, datetime, requests
 from flask import Flask, jsonify, render_template_string
 from collections import deque
 
@@ -6,9 +6,10 @@ app = Flask(__name__)
 readings = deque(maxlen=100)
 anomaly_flag = {"active": False, "time": None}
 
-SILENCE_THRESHOLD = 50
-BREATH_THRESHOLD = 200
+SILENCE_THRESHOLD = 500
+BREATH_THRESHOLD = 600
 APNEA_SECONDS = 4
+VULTR_IP = "149.28.124.209"
 
 HTML = """<!DOCTYPE html>
 <html><head><title>AIRA</title>
@@ -64,6 +65,12 @@ def read_serial():
                 elif time.time() - last_breath > APNEA_SECONDS:
                     anomaly_flag['active'] = True
                     anomaly_flag['time'] = datetime.datetime.now().strftime('%I:%M %p')
+                    try:
+                        requests.post(f"http://{VULTR_IP}:5000/log",
+                            json={"event": "apnea", "time": anomaly_flag['time']},
+                            timeout=2)
+                    except:
+                        pass
         except:
             pass
 
